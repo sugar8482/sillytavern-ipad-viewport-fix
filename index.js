@@ -1,5 +1,5 @@
 const EXTENSION_NAME = 'iPad Viewport & Scroll Fix';
-const EXTENSION_VERSION = '0.1.1';
+const EXTENSION_VERSION = '0.1.2';
 const STORAGE_PREFIX = 'st-ipad-scroll-anchor-v1:';
 const BOTTOM_THRESHOLD = 48;
 const ANCHOR_MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -210,20 +210,7 @@ function resetOuterPage(reason = 'unknown') {
     console.debug(`[${EXTENSION_NAME}] Reset outer page after ${reason}.`);
 }
 
-function syncViewportHeight() {
-    const viewport = globalThis.visualViewport;
-    const viewportScale = Number(viewport?.scale || 1);
-    const measuredHeight = viewport && Math.abs(viewportScale - 1) < 0.05
-        ? viewport.height
-        : globalThis.innerHeight;
-    const height = Math.round(Number(measuredHeight || 0));
-    if (height >= 200) {
-        document.documentElement.style.setProperty('--st-ipad-viewport-height', `${height}px`);
-    }
-}
-
 function repairViewport(reason = 'event') {
-    syncViewportHeight();
     resetOuterPage(reason);
 }
 
@@ -303,7 +290,6 @@ async function init() {
     const ready = await waitForSillyTavern();
     chatElement = ready.chat;
     document.documentElement.classList.add('st-ipad-viewport-fix');
-    syncViewportHeight();
     bindEvents();
     queueOuterReset('startup');
     setTimeout(() => restoreAnchor('startup'), 250);
