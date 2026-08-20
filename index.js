@@ -1,16 +1,19 @@
 const EXTENSION_NAME = 'iPad Viewport & Scroll Fix';
-const EXTENSION_VERSION = '0.1.0';
+const EXTENSION_VERSION = '0.1.1';
 const STORAGE_PREFIX = 'st-ipad-scroll-anchor-v1:';
 const BOTTOM_THRESHOLD = 48;
 const ANCHOR_MAX_AGE_MS = 12 * 60 * 60 * 1000;
-const RESTORE_DELAYS_MS = [0, 80, 240, 600, 1200];
-const OUTER_RESET_DELAYS_MS = [0, 60, 180, 420];
+const RESTORE_DELAYS_MS = [0, 80, 240, 600, 1200, 2200, 3600, 5200];
+const OUTER_RESET_DELAYS_MS = [0, 60, 180, 420, 900];
 
 let chatElement = null;
 let scrollSaveTimer = null;
 let restoreToken = 0;
 let ignoreScrollSaveUntil = 0;
 let outerResetFrame = null;
+let anchorReapplyFrame = null;
+let activeRestoreAnchor = null;
+let restoreActiveUntil = 0;
 
 function isAppleTouchBrowser() {
     const platform = String(navigator.platform || '');
@@ -58,13 +61,6 @@ function getMessageId(message) {
     );
 }
 
-function isEditableFocused() {
-    const active = document.activeElement;
-    return active instanceof HTMLInputElement
-        || active instanceof HTMLTextAreaElement
-        || Boolean(active?.isContentEditable);
-}
-
 function captureAnchor() {
     if (!chatElement || chatElement.clientHeight < 10) return null;
 
@@ -97,6 +93,7 @@ function captureAnchor() {
 }
 
 function saveAnchor() {
+    if (performance.now() < restoreActiveUntil) return;
     if (performance.now() < ignoreScrollSaveUntil) return;
     const anchor = captureAnchor();
     if (!anchor) return;
@@ -109,6 +106,7 @@ function saveAnchor() {
 }
 
 function queueAnchorSave() {
+    if (performance.now() < restoreActiveUntil) return;
     if (performance.now() < ignoreScrollSaveUntil) return;
     if (scrollSaveTimer) clearTimeout(scrollSaveTimer);
     scrollSaveTimer = setTimeout(() => {
@@ -170,6 +168,8 @@ function applyAnchor(anchor) {
 
 function cancelRestore() {
     restoreToken += 1;
+    activeRestoreAnchor = null;
+    restoreActiveUntil = 0;
 }
 
 function restoreAnchor(reason = 'visible') {
@@ -177,18 +177,25 @@ function restoreAnchor(reason = 'visible') {
     if (!anchor) return;
 
     const token = ++restoreToken;
+    activeRestoreAnchor = anchor;
+    restoreActiveUntil = performance.now() + RESTORE_DELAYS_MS.at(-1) + 400;
     for (const delay of RESTORE_DELAYS_MS) {
         setTimeout(() => {
             if (token !== restoreToken || document.visibilityState === 'hidden') return;
-            resetOuterPage(`${reason}:restore`);
+            repairViewport(`${reason}:restore`);
             applyAnchor(anchor);
         }, delay);
     }
+
+    setTimeout(() => {
+        if (token !== restoreToken) return;
+        activeRestoreAnchor = null;
+        restoreActiveUntil = 0;
+        saveAnchor();
+    }, RESTORE_DELAYS_MS.at(-1) + 500);
 }
 
 function resetOuterPage(reason = 'unknown') {
-    if (isEditableFocused()) return;
-
     const root = document.documentElement;
     const body = document.body;
     const needsReset = Math.abs(globalThis.scrollX || 0) > 0.5
@@ -203,18 +210,50 @@ function resetOuterPage(reason = 'unknown') {
     console.debug(`[${EXTENSION_NAME}] Reset outer page after ${reason}.`);
 }
 
+function syncViewportHeight() {
+    const viewport = globalThis.visualViewport;
+    const viewportScale = Number(viewport?.scale || 1);
+    const measuredHeight = viewport && Math.abs(viewportScale - 1) < 0.05
+        ? viewport.height
+        : globalThis.innerHeight;
+    const height = Math.round(Number(measuredHeight || 0));
+    if (height >= 200) {
+        document.documentElement.style.setProperty('--st-ipad-viewport-height', `${height}px`);
+    }
+}
+
+function repairViewport(reason = 'event') {
+    syncViewportHeight();
+    resetOuterPage(reason);
+}
+
 function queueOuterReset(reason = 'event') {
     for (const delay of OUTER_RESET_DELAYS_MS) {
-        setTimeout(() => resetOuterPage(reason), delay);
+        setTimeout(() => repairViewport(reason), delay);
     }
 }
 
 function handleOuterScroll() {
-    if (outerResetFrame !== null || isEditableFocused()) return;
+    if (outerResetFrame !== null) return;
     outerResetFrame = requestAnimationFrame(() => {
         outerResetFrame = null;
-        resetOuterPage('outer-scroll');
+        repairViewport('outer-scroll');
     });
+}
+
+function handleChatScroll() {
+    if (performance.now() < restoreActiveUntil && activeRestoreAnchor) {
+        if (anchorReapplyFrame === null) {
+            anchorReapplyFrame = requestAnimationFrame(() => {
+                anchorReapplyFrame = null;
+                if (performance.now() < restoreActiveUntil && activeRestoreAnchor) {
+                    applyAnchor(activeRestoreAnchor);
+                }
+            });
+        }
+        return;
+    }
+    queueAnchorSave();
 }
 
 function handleHidden() {
@@ -228,7 +267,7 @@ function handleVisible(reason) {
 }
 
 function bindEvents() {
-    chatElement.addEventListener('scroll', queueAnchorSave, { passive: true });
+    chatElement.addEventListener('scroll', handleChatScroll, { passive: true });
 
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') handleHidden();
@@ -243,6 +282,8 @@ function bindEvents() {
     globalThis.addEventListener('resize', () => queueOuterReset('resize'), { passive: true });
     globalThis.addEventListener('orientationchange', () => handleVisible('orientationchange'), { passive: true });
     document.addEventListener('touchend', () => queueOuterReset('touchend'), { passive: true });
+    document.addEventListener('focusin', () => queueOuterReset('focusin'), { passive: true });
+    document.addEventListener('focusout', () => queueOuterReset('focusout'), { passive: true });
 
     globalThis.visualViewport?.addEventListener('resize', () => queueOuterReset('visual-viewport-resize'), { passive: true });
     globalThis.visualViewport?.addEventListener('scroll', () => queueOuterReset('visual-viewport-scroll'), { passive: true });
@@ -262,6 +303,7 @@ async function init() {
     const ready = await waitForSillyTavern();
     chatElement = ready.chat;
     document.documentElement.classList.add('st-ipad-viewport-fix');
+    syncViewportHeight();
     bindEvents();
     queueOuterReset('startup');
     setTimeout(() => restoreAnchor('startup'), 250);

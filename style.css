@@ -8,8 +8,15 @@ html.st-ipad-viewport-fix {
 html.st-ipad-viewport-fix body {
     width: 100% !important;
     max-width: 100% !important;
+    height: var(--st-ipad-viewport-height, 100dvh) !important;
+    max-height: var(--st-ipad-viewport-height, 100dvh) !important;
     overflow: hidden !important;
     overscroll-behavior: none !important;
+}
+
+html.st-ipad-viewport-fix #sheld {
+    height: calc(var(--st-ipad-viewport-height, 100dvh) - var(--topBarBlockSize) - 1px) !important;
+    max-height: calc(var(--st-ipad-viewport-height, 100dvh) - var(--topBarBlockSize) - 1px) !important;
 }
 
 html.st-ipad-viewport-fix #chat {
