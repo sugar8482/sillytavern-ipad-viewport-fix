@@ -1,5 +1,5 @@
 const EXTENSION_NAME = 'iPad Viewport & Scroll Fix';
-const EXTENSION_VERSION = '0.1.2';
+const EXTENSION_VERSION = '0.1.3';
 const STORAGE_PREFIX = 'st-ipad-scroll-anchor-v1:';
 const BOTTOM_THRESHOLD = 48;
 const ANCHOR_MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -14,6 +14,7 @@ let outerResetFrame = null;
 let anchorReapplyFrame = null;
 let activeRestoreAnchor = null;
 let restoreActiveUntil = 0;
+let restingViewportHeight = 0;
 
 function isAppleTouchBrowser() {
     const platform = String(navigator.platform || '');
@@ -59,6 +60,12 @@ function getMessageId(message) {
         ?? message?.getAttribute('data-message-id')
         ?? '',
     );
+}
+
+function isEditableElement(element) {
+    return element instanceof HTMLInputElement
+        || element instanceof HTMLTextAreaElement
+        || Boolean(element?.isContentEditable);
 }
 
 function captureAnchor() {
@@ -210,7 +217,36 @@ function resetOuterPage(reason = 'unknown') {
     console.debug(`[${EXTENSION_NAME}] Reset outer page after ${reason}.`);
 }
 
+function syncKeyboardViewport() {
+    const root = document.documentElement;
+    const viewport = globalThis.visualViewport;
+    if (!viewport) return;
+
+    const visibleHeight = Math.round(Number(viewport.height || 0));
+    if (visibleHeight < 200) return;
+
+    const editableFocused = isEditableElement(document.activeElement);
+    if (!editableFocused) {
+        restingViewportHeight = visibleHeight;
+    }
+
+    const referenceHeight = restingViewportHeight || Math.round(Number(globalThis.innerHeight || visibleHeight));
+    const heightLoss = referenceHeight - visibleHeight;
+    const keyboardOpen = editableFocused
+        && heightLoss >= 180
+        && visibleHeight < referenceHeight * 0.85;
+
+    if (keyboardOpen) {
+        root.style.setProperty('--st-ipad-keyboard-height', `${visibleHeight}px`);
+        root.classList.add('st-ipad-keyboard-open');
+    } else {
+        root.classList.remove('st-ipad-keyboard-open');
+        root.style.removeProperty('--st-ipad-keyboard-height');
+    }
+}
+
 function repairViewport(reason = 'event') {
+    syncKeyboardViewport();
     resetOuterPage(reason);
 }
 
@@ -290,6 +326,7 @@ async function init() {
     const ready = await waitForSillyTavern();
     chatElement = ready.chat;
     document.documentElement.classList.add('st-ipad-viewport-fix');
+    restingViewportHeight = Math.round(Number(globalThis.visualViewport?.height || globalThis.innerHeight || 0));
     bindEvents();
     queueOuterReset('startup');
     setTimeout(() => restoreAnchor('startup'), 250);

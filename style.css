@@ -12,6 +12,16 @@ html.st-ipad-viewport-fix body {
     overscroll-behavior: none !important;
 }
 
+html.st-ipad-viewport-fix.st-ipad-keyboard-open body {
+    height: var(--st-ipad-keyboard-height) !important;
+    max-height: var(--st-ipad-keyboard-height) !important;
+}
+
+html.st-ipad-viewport-fix.st-ipad-keyboard-open #sheld {
+    height: calc(var(--st-ipad-keyboard-height) - var(--topBarBlockSize) - 1px) !important;
+    max-height: calc(var(--st-ipad-keyboard-height) - var(--topBarBlockSize) - 1px) !important;
+}
+
 html.st-ipad-viewport-fix #chat {
     overscroll-behavior-y: contain !important;
     -webkit-overflow-scrolling: touch;
