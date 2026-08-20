@@ -1,0 +1,18 @@
+html.st-ipad-viewport-fix {
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+}
+
+html.st-ipad-viewport-fix body {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+}
+
+html.st-ipad-viewport-fix #chat {
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch;
+}

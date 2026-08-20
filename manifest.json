@@ -1,0 +1,12 @@
+{
+  "display_name": "iPad Viewport & Scroll Fix / iPad 酒馆位置修复",
+  "loading_order": 46,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "晨曦 & 阿珩",
+  "version": "0.1.0",
+  "homePage": "https://github.com/sugar8482/sillytavern-ipad-viewport-fix",
+  "auto_update": true
+}
