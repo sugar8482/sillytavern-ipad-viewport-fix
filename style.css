@@ -1,11 +1,17 @@
 html.st-ipad-viewport-fix {
+    position: fixed !important;
+    inset: 0 !important;
     width: 100% !important;
     height: 100% !important;
     overflow: hidden !important;
     overscroll-behavior: none !important;
+    touch-action: none !important;
 }
 
 html.st-ipad-viewport-fix body {
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
     overflow: hidden !important;

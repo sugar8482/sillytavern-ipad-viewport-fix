@@ -1,5 +1,5 @@
 const EXTENSION_NAME = 'iPad Viewport & Scroll Fix';
-const EXTENSION_VERSION = '0.1.3';
+const EXTENSION_VERSION = '0.1.4';
 const STORAGE_PREFIX = 'st-ipad-scroll-anchor-v1:';
 const BOTTOM_THRESHOLD = 48;
 const ANCHOR_MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -10,7 +10,6 @@ let chatElement = null;
 let scrollSaveTimer = null;
 let restoreToken = 0;
 let ignoreScrollSaveUntil = 0;
-let outerResetFrame = null;
 let anchorReapplyFrame = null;
 let activeRestoreAnchor = null;
 let restoreActiveUntil = 0;
@@ -256,14 +255,6 @@ function queueOuterReset(reason = 'event') {
     }
 }
 
-function handleOuterScroll() {
-    if (outerResetFrame !== null) return;
-    outerResetFrame = requestAnimationFrame(() => {
-        outerResetFrame = null;
-        repairViewport('outer-scroll');
-    });
-}
-
 function handleChatScroll() {
     if (performance.now() < restoreActiveUntil && activeRestoreAnchor) {
         if (anchorReapplyFrame === null) {
@@ -301,7 +292,6 @@ function bindEvents() {
     globalThis.addEventListener('blur', saveAnchor, { passive: true });
     globalThis.addEventListener('focus', () => handleVisible('focus'), { passive: true });
 
-    globalThis.addEventListener('scroll', handleOuterScroll, { passive: true });
     globalThis.addEventListener('resize', () => queueOuterReset('resize'), { passive: true });
     globalThis.addEventListener('orientationchange', () => handleVisible('orientationchange'), { passive: true });
     document.addEventListener('touchend', () => queueOuterReset('touchend'), { passive: true });
@@ -309,7 +299,6 @@ function bindEvents() {
     document.addEventListener('focusout', () => queueOuterReset('focusout'), { passive: true });
 
     globalThis.visualViewport?.addEventListener('resize', () => queueOuterReset('visual-viewport-resize'), { passive: true });
-    globalThis.visualViewport?.addEventListener('scroll', () => queueOuterReset('visual-viewport-scroll'), { passive: true });
 
     const cancelForUser = () => cancelRestore();
     chatElement.addEventListener('touchstart', cancelForUser, { passive: true });
