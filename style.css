@@ -1,4 +1,13 @@
 html.st-ipad-viewport-fix {
+    /*
+     * iPad browsers may request the desktop layout with a CSS viewport just
+     * over SillyTavern's 1000px mobile breakpoint. In that case the saved
+     * desktop chat width (for example 58vw) remains active and exposes an
+     * unpainted strip beside the main UI after ST 1.19. Keep the saved value
+     * intact for desktop browsers, but force the iPad shell to fill the
+     * visible viewport while this extension is active.
+     */
+    --sheldWidth: 100dvw !important;
     position: fixed !important;
     inset: 0 !important;
     width: 100% !important;
@@ -6,6 +15,17 @@ html.st-ipad-viewport-fix {
     overflow: hidden !important;
     overscroll-behavior: none !important;
     touch-action: none !important;
+}
+
+html.st-ipad-viewport-fix #bg1,
+html.st-ipad-viewport-fix #bg_custom,
+html.st-ipad-viewport-fix #top-bar,
+html.st-ipad-viewport-fix #top-settings-holder,
+html.st-ipad-viewport-fix #sheld,
+html.st-ipad-viewport-fix .drawer-content {
+    width: 100vw !important;
+    width: 100dvw !important;
+    max-width: 100dvw !important;
 }
 
 html.st-ipad-viewport-fix body {
